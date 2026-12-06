@@ -1,0 +1,6 @@
+# Ignore everything
+*
+
+# Keep the app and these ignore rules
+!physical_presence_calculator.html
+!.gitignore

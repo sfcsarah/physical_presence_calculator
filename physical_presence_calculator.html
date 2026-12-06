@@ -1,0 +1,656 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="An offline calculator for calendar days spent in the USA.">
+  <title>USA physical presence calculator</title>
+  <style>
+    :root { color-scheme: light; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #182c40; background: #f1f5f9; font-size: 16px; --blue: #174ac0; --muted: #52657a; --line: #d6e0ea; --red: #ab233a; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    button, input { font: inherit; }
+    button { cursor: pointer; min-height: 44px; border: 1px solid var(--line); border-radius: 9px; padding: .65rem 1rem; background: white; color: #203750; font-weight: 600; }
+    button:hover { background: #edf3fb; border-color: #9baec5; }
+    button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid #5596f2; outline-offset: 3px; }
+    .primary { background: var(--blue); color: white; border-color: var(--blue); }
+    .primary:hover { background: #103a9c; color: white; }
+    .shell { max-width: 1140px; margin: auto; padding: 2.75rem 2rem 2rem; }
+    header { display: flex; justify-content: space-between; align-items: start; gap: 2rem; margin-bottom: 2rem; }
+    .eyebrow { color: var(--blue); font-size: .875rem; text-transform: uppercase; letter-spacing: .11em; font-weight: 750; margin: 0 0 .7rem; }
+    h1 { font-size: clamp(1.8rem, 4vw, 2.6rem); letter-spacing: -.045em; line-height: 1.1; margin: 0 0 .85rem; }
+    .intro { color: var(--muted); max-width: 620px; margin: 0; line-height: 1.6; }
+    .offline { white-space: nowrap; padding: .5rem .75rem; border-radius: 30px; background: #dff2eb; color: #176449; font-size: .875rem; font-weight: 600; }
+    .summary { background: #12345b; color: white; border-radius: 16px; padding: 1.65rem 2rem; display: grid; grid-template-columns: 1fr 1.2fr; gap: 2rem; margin-bottom: 1.5rem; }
+    .summary-label { margin: 0; color: #d0e1f3; font-weight: 600; }
+    .total { font-size: clamp(3rem, 7vw, 4.5rem); letter-spacing: -.06em; font-weight: 700; line-height: 1.15; margin: .4rem 0; font-variant-numeric: tabular-nums; }
+    .total small { font-size: 1.1rem; letter-spacing: 0; font-weight: 400; color: #d0e1f3; margin-left: .5rem; }
+    #resultDetail { color: #d0e1f3; font-size: .875rem; line-height: 1.5; margin: 0; }
+    .summary-rule { border-left: 1px solid #486581; padding-left: 2rem; align-self: center; }
+    .summary-rule strong { font-size: 1.1rem; }
+    .summary-rule p { margin: .5rem 0 0; color: #d0e1f3; line-height: 1.55; font-size: .9375rem; }
+    .panel { padding: 1.5rem; background: white; border: 1px solid var(--line); border-radius: 14px; margin-bottom: 1.5rem; }
+    h2 { font-size: 1.15rem; letter-spacing: -.02em; margin: 0; }
+    .panel-title { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1.25rem; }
+    .subtle { color: var(--muted); font-size: .875rem; line-height: 1.55; }
+    .panel-title .subtle { margin: .35rem 0 0; }
+    .settings { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
+    .setting-label { display: block; font-size: .9375rem; font-weight: 650; margin: 0 0 .7rem; }
+    .modes { display: flex; gap: .5rem; padding: .3rem; background: #edf2f7; border-radius: 10px; }
+    .mode { flex: 1; text-align: center; padding: .7rem .5rem; font-size: .875rem; cursor: pointer; border: 1px solid transparent; border-radius: 7px; line-height: 1.4; }
+    .mode:has(input:checked) { background: white; border-color: #b7c9df; color: #123e9b; box-shadow: 0 1px 3px #132c4610; }
+    .mode input { accent-color: var(--blue); margin: 0 .3rem 0 0; }
+    .window { display: grid; grid-template-columns: 1fr 1fr; gap: .85rem; }
+    label.field { display: block; font-size: .875rem; font-weight: 600; }
+    input.date { display: block; width: 100%; height: 46px; margin-top: .5rem; border: 1px solid #aebed0; border-radius: 8px; padding: .6rem .75rem; color: #182c40; background: white; font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+    input.date::placeholder { color: #6d7d90; letter-spacing: .01em; }
+    input.date[aria-invalid="true"] { border-color: var(--red); background: #fff8f9; }
+    input.date:disabled { background: #f0f3f6; color: #52657a; }
+    .error { display: block; color: var(--red); font-size: .875rem; font-weight: 400; line-height: 1.4; margin-top: .35rem; }
+    .error:empty { display: none; }
+    .stay { border: 1px solid var(--line); border-radius: 11px; padding: 1.15rem; margin-top: 1rem; }
+    .stay.conflict { border-color: #dc929f; background: #fffafb; }
+    .stay-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .9rem; }
+    .stay-title { font-size: .9375rem; font-weight: 700; margin: 0; }
+    .stay-controls { display: flex; gap: 1rem; align-items: center; }
+    .stay-count { color: #156046; font-weight: 700; font-size: .875rem; }
+    .delete { color: var(--red); border-color: transparent; background: transparent; padding: .3rem .55rem; min-height: 36px; font-size: .875rem; }
+    .stay-fields { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1.25rem; align-items: start; }
+    .ongoing-label { font-size: .875rem; display: flex; align-items: center; gap: .55rem; min-height: 46px; margin-top: 1.65rem; cursor: pointer; }
+    .ongoing-label input { width: 18px; height: 18px; accent-color: var(--blue); }
+    .stay-message { margin: .65rem 0 0; }
+    .stay-message:empty { display: none; }
+    .empty { padding: 2rem 1rem; text-align: center; background: #f7f9fc; border: 1px dashed #b7c9df; border-radius: 11px; }
+    .empty p { margin: .5rem 0 0; }
+    .notice { padding: .8rem 1rem; border: 1px solid #dfabb4; background: #fff4f6; color: #862037; border-radius: 9px; line-height: 1.5; font-size: .9375rem; margin: 0 0 1rem; }
+    [hidden] { display: none !important; }
+    .toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; }
+    footer { display: flex; justify-content: space-between; align-items: center; gap: 1.5rem; flex-wrap: wrap; }
+    footer p { margin: .4rem 0; }
+    #storageStatus { max-width: 460px; }
+    select { display: block; width: 100%; min-height: 46px; margin-top: .5rem; padding: .6rem 2rem .6rem .75rem; border: 1px solid #aebed0; border-radius: 8px; font: inherit; color: #182c40; appearance: none; background: white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%2352657a' stroke-width='2'/%3E%3C/svg%3E") no-repeat right .65rem center; }
+    button:disabled { cursor: not-allowed; opacity: .55; }
+    .import-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin: 1rem 0; }
+    .table-scroll { overflow-x: auto; margin: 1rem 0; }
+    table { border-collapse: collapse; width: 100%; font-size: .875rem; }
+    th, td { padding: .65rem; border: 1px solid var(--line); text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 250px; }
+    th { background: #edf2f7; }
+    #importErrors { white-space: pre-wrap; }
+    @media (max-width: 760px) { .import-options { grid-template-columns: 1fr; } }
+    details { margin: 1.5rem 0; color: var(--muted); font-size: .9375rem; line-height: 1.6; }
+    summary { cursor: pointer; font-weight: 600; color: #243f5c; }
+    details li { margin: .55rem 0; }
+    .format-note { margin: 1rem 0 0; }
+    #undoBar { display: flex; gap: 1rem; align-items: center; margin-bottom: 1rem; }
+    #undoBar p { margin: 0; }
+    @media (max-width: 760px) { .shell { padding: 1.5rem 1rem; } header { flex-direction: column; gap: 1rem; } .summary { grid-template-columns: 1fr; gap: 1.25rem; padding: 1.5rem; } .summary-rule { padding: 1rem 0 0; border-left: 0; border-top: 1px solid #486581; } .settings { grid-template-columns: 1fr; gap: 1.5rem; } .stay-fields { grid-template-columns: 1fr 1fr; gap: .75rem; } .ongoing-label { margin-top: 0; grid-column: 1 / -1; } .panel { padding: 1rem; } .panel-title { align-items: start; } }
+    @media (max-width: 430px) { .stay-fields, .window { grid-template-columns: 1fr; } .stay-head { align-items: start; } .stay-controls { gap: .4rem; } .panel-title { flex-direction: column; } }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div><p class="eyebrow">Your travel, counted clearly</p><h1>Days in the USA</h1><p class="intro">Enter your USA stays to calculate physical presence. Choose how travel days count and narrow the dates when you need to.</p></div>
+      <span class="offline">Offline · No account needed</span>
+    </header>
+    <section class="summary" aria-label="Calculation result">
+      <div aria-live="polite" aria-atomic="true"><p class="summary-label">USA physical presence</p><div class="total"><span id="total">—</span><small>days</small></div><p id="resultDetail">Add a USA stay to begin.</p></div>
+      <div class="summary-rule"><strong id="ruleTitle">Full days only</strong><p id="ruleDetail">Arrival and departure dates are excluded. A January 1–5 stay counts as 3 days.</p></div>
+    </section>
+    <section class="panel" aria-labelledby="settingsHeading">
+      <div class="panel-title"><h2 id="settingsHeading">Counting settings</h2></div>
+      <div class="settings">
+        <div><span class="setting-label" id="modeLabel">Travel days</span><div class="modes" role="group" aria-labelledby="modeLabel"><label class="mode"><input type="radio" name="mode" value="exclude" checked>Exclude travel days</label><label class="mode"><input type="radio" name="mode" value="include">Include travel days</label></div><p class="subtle">Applies to every stay. Each calendar date counts at most once.</p></div>
+        <div><span class="setting-label">Calculation window <span class="subtle">(optional)</span></span><div class="window"><label class="field" for="windowStart">From<input class="date" id="windowStart" type="text" inputmode="numeric" maxlength="8" placeholder="YYYYMMDD" autocomplete="off" spellcheck="false" aria-describedby="windowStartError"><span class="error" id="windowStartError" aria-live="polite"></span></label><label class="field" for="windowEnd">Through<input class="date" id="windowEnd" type="text" inputmode="numeric" maxlength="8" placeholder="YYYYMMDD" autocomplete="off" spellcheck="false" aria-describedby="windowEndError"><span class="error" id="windowEndError" aria-live="polite"></span></label></div><p class="subtle">Both boundaries are included. Leave either blank for no limit.</p></div>
+      </div>
+    </section>
+    <section class="panel" aria-labelledby="staysHeading">
+      <div class="panel-title"><div><h2 id="staysHeading">Your USA stays</h2><p class="subtle">One entry per stay, from arrival to departure.</p></div><button class="primary" id="addStay" type="button">+ Add USA stay</button></div>
+      <div id="validationNotice" class="notice" role="status" hidden></div>
+      <div id="undoBar" hidden><p class="subtle">Stay deleted.</p><button id="undoDelete" type="button">Undo</button></div>
+      <div id="stays"></div>
+      <p class="subtle format-note">Date format: <strong>YYYYMMDD</strong> — for example, 20261124. Each date is checked as soon as you enter 8 digits.</p>
+    </section>
+    <footer><div><p id="storageStatus" class="subtle" role="status">Changes save automatically in this browser.</p><p id="backupStatus" class="subtle" role="status"></p></div><div class="toolbar"><button id="exportBackup" type="button">Export JSON</button><button id="exportCsv" type="button">Export CSV</button><button id="importBackup" type="button">Import JSON / CSV / text</button><input id="backupFile" type="file" accept=".json,.csv,.txt,.tsv,text/plain,text/csv,application/json" hidden></div></footer>
+    <p class="subtle">JSON keeps all settings and unfinished edits. CSV contains arrival_date, departure_date, and duration_days for each whole stay under your selected travel-day rule, regardless of the calculation window. Blank departure means an ongoing stay. Imported durations are recalculated.</p>
+    <section id="importPanel" class="panel" aria-labelledby="importHeading" hidden>
+      <div class="panel-title"><div><h2 id="importHeading" tabindex="-1">Import a column-based text file</h2><p id="importFileName" class="subtle"></p></div><button id="cancelImport" type="button">Cancel import</button></div>
+      <p class="subtle">Choose the arrival and departure columns. Dates must be YYYYMMDD; a blank departure marks an ongoing stay. Other columns, including duration, are ignored. CSV import replaces stays and keeps your current counting settings.</p>
+      <div class="import-options"><label class="field" for="importDelimiter">Column separator<select id="importDelimiter"><option value=",">Comma (,)</option><option value="tab">Tab</option><option value=";">Semicolon (;)</option><option value="|">Pipe (|)</option></select></label><label class="field" for="arrivalColumn">Arrival date column<select id="arrivalColumn"></select></label><label class="field" for="departureColumn">Departure date column<select id="departureColumn"></select></label></div>
+      <label class="ongoing-label" style="margin-top: 0"><input id="hasHeader" type="checkbox" checked>First row contains column names</label>
+      <p class="subtle">Preview: first 5 data rows. Every row is validated before import.</p><div id="importPreview" class="table-scroll"></div>
+      <div id="importErrors" class="notice" role="status" hidden></div><p id="importSummary" class="subtle" role="status"></p><button id="confirmImport" class="primary" type="button" disabled>Import stays</button>
+    </section>
+    <details><summary>How the days are counted</summary><ul><li><strong>Exclude travel days:</strong> only calendar dates between arrival and departure count. January 1–5 = 3 days; a same-day or next-day stay = 0.</li><li><strong>Include travel days:</strong> both boundary dates count. January 1–5 = 5 days; a same-day stay = 1.</li><li><strong>Still in the USA:</strong> full-day mode stops at yesterday and excludes arrival day. Inclusive mode counts arrival day through today. Today comes from your computer’s local date.</li><li><strong>Overlap checks:</strong> duplicate stays and any shared travel dates must be corrected, even if they fall outside your calculation window.</li><li><strong>Calendar days:</strong> this uses dates, not timestamps or an exact elapsed-hours calculation. It does not apply immigration or tax eligibility rules.</li><li><strong>Your data:</strong> this file makes no network requests. Browser storage depends on your browser and file location; export a backup before moving the file or clearing browser data. Backups contain the dates you enter.</li></ul></details>
+  </main>
+  <template id="stayTemplate"><article class="stay"><div class="stay-head"><h3 class="stay-title"></h3><div class="stay-controls"><span class="stay-count"></span><button class="delete" type="button">Delete</button></div></div><div class="stay-fields"><label class="field arrival-label">Arrival in the USA<input class="date arrival" type="text" inputmode="numeric" maxlength="8" placeholder="YYYYMMDD" autocomplete="off" spellcheck="false"><span class="error arrival-error" aria-live="polite"></span></label><label class="field departure-label">Departure from the USA<input class="date departure" type="text" inputmode="numeric" maxlength="8" placeholder="YYYYMMDD" autocomplete="off" spellcheck="false"><span class="error departure-error" aria-live="polite"></span></label><label class="ongoing-label"><input class="ongoing" type="checkbox">Still in the USA</label></div><p class="stay-message error"></p></article></template>
+
+  <script>
+    'use strict';
+
+    // CALCULATION CORE: pure functions, also exercised by test-calculator.cjs.
+    // All arithmetic uses integer calendar days, never local elapsed hours.
+    const DAY_MS = 86400000;
+    function parseDate(value) {
+      if (typeof value !== 'string' || !/^\d{8}$/.test(value)) return null;
+      const year = Number(value.slice(0, 4));
+      const month = Number(value.slice(4, 6));
+      const day = Number(value.slice(6, 8));
+      if (year < 1 || month < 1 || month > 12 || day < 1 || day > 31) return null;
+      const date = new Date(0);
+      date.setUTCFullYear(year, month - 1, day);
+      date.setUTCHours(0, 0, 0, 0);
+      if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+      return date.getTime() / DAY_MS;
+    }
+
+    function localToday(now = new Date()) {
+      return String(now.getFullYear()).padStart(4, '0') + String(now.getMonth() + 1).padStart(2, '0') + String(now.getDate()).padStart(2, '0');
+    }
+
+    function dateError(value, required = true) {
+      if (!value) return required ? 'Enter a date as YYYYMMDD.' : '';
+      if (!/^\d{8}$/.test(value)) return 'Use exactly 8 digits: YYYYMMDD.';
+      return parseDate(value) === null ? 'This date does not exist. Use YYYYMMDD.' : '';
+    }
+
+    function calculate(data, todayText) {
+      const today = parseDate(todayText);
+      if (today === null) throw new Error('Invalid current date.');
+      const windowErrors = { windowStart: dateError(data.windowStart, false), windowEnd: dateError(data.windowEnd, false) };
+      const from = data.windowStart ? parseDate(data.windowStart) : -Infinity;
+      const through = data.windowEnd ? parseDate(data.windowEnd) : Infinity;
+      if (!windowErrors.windowStart && !windowErrors.windowEnd && from > through) windowErrors.windowEnd = 'Through must be on or after From.';
+      const rows = data.trips.map(trip => {
+        const errors = { arrival: dateError(trip.arrival), departure: trip.ongoing ? '' : dateError(trip.departure) };
+        const start = parseDate(trip.arrival);
+        const end = trip.ongoing ? today : parseDate(trip.departure);
+        if (!errors.arrival && !errors.departure && end < start) {
+          if (trip.ongoing) errors.arrival = 'An ongoing stay cannot start after today.';
+          else errors.departure = 'Departure must be on or after arrival.';
+        }
+        return { id: trip.id, start, end, errors, conflicts: [], days: null };
+      });
+      const ordered = rows.map((row, index) => ({ row, index })).filter(({ row }) => !row.errors.arrival && !row.errors.departure).sort((a, b) => a.row.start - b.row.start);
+      // Check full travel intervals, including the travel dates in both modes.
+      for (let i = 0; i < ordered.length; i++) {
+        for (let j = i + 1; j < ordered.length && ordered[j].row.start <= ordered[i].row.end; j++) {
+          ordered[i].row.conflicts.push(ordered[j].index + 1);
+          ordered[j].row.conflicts.push(ordered[i].index + 1);
+        }
+      }
+      const windowValid = !Object.values(windowErrors).some(Boolean);
+      let total = 0;
+      rows.forEach((row, index) => {
+        if (row.errors.arrival || row.errors.departure || row.conflicts.length || !windowValid) return;
+        const trip = data.trips[index];
+        const firstDay = row.start + (data.mode === 'exclude' ? 1 : 0);
+        const lastDay = row.end - (data.mode === 'exclude' ? 1 : 0);
+        // For ongoing stays row.end is today, so default mode stops at yesterday.
+        row.days = Math.max(0, Math.min(lastDay, through) - Math.max(firstDay, from) + 1);
+        total += row.days;
+      });
+      const valid = windowValid && rows.every(row => !row.errors.arrival && !row.errors.departure && !row.conflicts.length);
+      return { valid, total: valid ? total : null, rows, windowErrors };
+    }
+
+    function validateBackup(value) {
+      if (!value || typeof value !== 'object' || value.version !== 1 || !['exclude', 'include'].includes(value.mode) || !Array.isArray(value.trips)) throw new Error('This is not a supported calculator backup.');
+      const isDateText = text => typeof text === 'string' && /^\d{0,8}$/.test(text);
+      if (!isDateText(value.windowStart) || !isDateText(value.windowEnd)) throw new Error('Backup window dates must use YYYYMMDD text.');
+      value.trips.forEach(trip => {
+        if (!trip || typeof trip !== 'object' || !isDateText(trip.arrival) || !isDateText(trip.departure) || typeof trip.ongoing !== 'boolean') throw new Error('A backup stay has an invalid format.');
+      });
+      // Copy only supported fields; IDs are recreated by the UI on import/load.
+      return { version: 1, mode: value.mode, windowStart: value.windowStart, windowEnd: value.windowEnd, trips: value.trips.map(trip => ({ arrival: trip.arrival, departure: trip.departure, ongoing: trip.ongoing })) };
+    }
+    // CSV is plain text. Parse quoted fields, escaped quotes, CRLF, and a UTF-8 BOM.
+    function parseDelimited(text, delimiter) {
+      if (![',', '\t', ';', '|'].includes(delimiter)) throw new Error('Unsupported column separator.');
+      text = text.replace(/^\uFEFF/, '');
+      const rows = [];
+      let row = [], field = '', quoted = false, closed = false;
+      function finishField() { row.push(field); field = ''; closed = false; }
+      function finishRow() {
+        finishField();
+        if (!(row.length === 1 && row[0] === '')) rows.push(row);
+        row = [];
+      }
+      for (let i = 0; i < text.length; i++) {
+        const char = text[i];
+        if (quoted) {
+          if (char === '"') {
+            if (text[i + 1] === '"') { field += '"'; i++; }
+            else { quoted = false; closed = true; }
+          } else field += char;
+        } else if (char === delimiter) finishField();
+        else if (char === '\n' || char === '\r') {
+          finishRow();
+          if (char === '\r' && text[i + 1] === '\n') i++;
+        } else if (char === '"' && field === '' && !closed) quoted = true;
+        else {
+          if (closed || char === '"') throw new Error('Malformed quoted field near data row ' + (rows.length + 1) + '.');
+          field += char;
+        }
+      }
+      if (quoted) throw new Error('An opening quote has no closing quote.');
+      if (field !== '' || row.length || closed) finishRow();
+      return rows;
+    }
+
+    function exportCsv(data, todayText) {
+      const fullStays = { ...data, windowStart: '', windowEnd: '' };
+      const result = calculate(fullStays, todayText);
+      if (!result.valid) throw new Error('Correct incomplete dates, invalid dates, and overlapping stays before exporting CSV. JSON can still save unfinished edits.');
+      return 'arrival_date,departure_date,duration_days\r\n' + data.trips.map((trip, index) => [trip.arrival, trip.ongoing ? '' : trip.departure, result.rows[index].days].join(',')).join('\r\n') + (data.trips.length ? '\r\n' : '');
+    }
+
+    function detectHeader(rows) {
+      const first = rows[0] || [];
+      // Never silently discard an invalid first date row as though it were a header.
+      if (first.some(cell => parseDate(cell) !== null)) return false;
+      return first.some(cell => /arrival|departure|arrive|depart|entry|exit|start.?date|end.?date/i.test(cell));
+    }
+
+    function importColumns(rows, hasHeader, arrivalColumn, departureColumn, settings, todayText) {
+      const errors = [];
+      const width = rows[0]?.length || 0;
+      if (!Number.isInteger(arrivalColumn) || !Number.isInteger(departureColumn) || arrivalColumn < 0 || departureColumn < 0 || arrivalColumn >= width || departureColumn >= width) return { errors: ['Select an arrival column and a departure column.'], data: null };
+      if (arrivalColumn === departureColumn) return { errors: ['Arrival and departure must use different columns.'], data: null };
+      const offset = hasHeader ? 1 : 0;
+      const source = rows.slice(offset);
+      if (!source.length) return { errors: ['The file has no data rows.'], data: null };
+      const trips = source.map((row, index) => {
+        if (row.length !== width) errors.push('Row ' + (index + offset + 1) + ': expected ' + width + ' columns; found ' + row.length + '.');
+        return { arrival: row[arrivalColumn] ?? '', departure: row[departureColumn] ?? '', ongoing: row[departureColumn] === '' };
+      });
+      const data = { version: 1, mode: settings.mode, windowStart: settings.windowStart, windowEnd: settings.windowEnd, trips };
+      // Import checks the whole travel history, independently of the active window.
+      const result = calculate({ ...data, windowStart: '', windowEnd: '' }, todayText);
+      result.rows.forEach((row, index) => {
+        const number = index + offset + 1;
+        if (row.errors.arrival) errors.push('Row ' + number + ', arrival: ' + row.errors.arrival);
+        if (row.errors.departure) errors.push('Row ' + number + ', departure: ' + row.errors.departure);
+        if (row.conflicts.length) errors.push('Row ' + number + ': overlaps with ' + row.conflicts.map(other => 'row ' + (other + offset)).join(', ') + '.');
+      });
+      return { errors, data: errors.length ? null : data };
+    }
+    // END CALCULATION CORE
+
+    // STORAGE AND UI: intentionally dependency-free for file:// use.
+    const STORAGE_KEY = 'usa-physical-presence-v1';
+    const $ = selector => document.querySelector(selector);
+    let nextId = 1;
+    let state = { version: 1, mode: 'exclude', windowStart: '', windowEnd: '', trips: [] };
+    let deleted = null;
+    const fieldUI = new Map();
+    let startupMessage = '';
+
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) state = validateBackup(JSON.parse(saved));
+    } catch (error) {
+      startupMessage = 'Saved data could not be loaded. Import a backup if you have one. Browser saving may be unavailable.';
+    }
+    state.trips.forEach(trip => { trip.id = nextId++; });
+
+    function persist() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        $('#storageStatus').textContent = 'Saved in this browser. Export a backup to keep a separate copy.';
+      } catch (error) {
+        $('#storageStatus').textContent = 'Browser saving is unavailable. Use Export backup to keep your entries.';
+      }
+    }
+
+    // Reject whole invalid edits rather than silently stripping/truncating pasted dates.
+    function bindDateInput(input, key, onChange, required) {
+      let lastText = input.value;
+      const ui = { input, touched: false, rejected: '', required };
+      fieldUI.set(key, ui);
+      const reject = message => {
+        ui.rejected = message;
+        ui.touched = true;
+        refresh();
+      };
+      input.addEventListener('beforeinput', event => {
+        if (event.inputType && event.inputType.startsWith('delete')) return;
+        if (event.data === null || event.data === undefined) return;
+        const proposed = input.value.slice(0, input.selectionStart) + event.data + input.value.slice(input.selectionEnd);
+        if (!/^\d{0,8}$/.test(proposed)) {
+          event.preventDefault();
+          reject('Entry rejected. Use exactly 8 digits, without spaces or separators.');
+        }
+      });
+      input.addEventListener('paste', event => {
+        const text = event.clipboardData.getData('text');
+        const proposed = input.value.slice(0, input.selectionStart) + text + input.value.slice(input.selectionEnd);
+        event.preventDefault();
+        if (!/^\d{0,8}$/.test(proposed)) {
+          reject('Paste rejected. Use 8 digits only, such as 20261124.');
+          return;
+        }
+        const caret = input.selectionStart + text.length;
+        input.value = proposed;
+        input.setSelectionRange(caret, caret);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      input.addEventListener('input', () => {
+        if (!/^\d{0,8}$/.test(input.value)) {
+          input.value = lastText;
+          reject('Entry rejected. Use 8 digits only.');
+          return;
+        }
+        lastText = input.value;
+        ui.rejected = '';
+        onChange(input.value);
+        if (input.value.length === 8) ui.touched = true;
+        persist();
+        refresh();
+      });
+      input.addEventListener('blur', () => { ui.touched = true; ui.rejected = ''; refresh(); });
+    }
+
+    function showField(key, error) {
+      const ui = fieldUI.get(key);
+      if (!ui) return;
+      const message = ui.input.disabled ? '' : (ui.rejected || (ui.touched || ui.input.value.length === 8 ? error : ''));
+      ui.input.setAttribute('aria-invalid', String(Boolean(message)));
+      document.getElementById(ui.input.getAttribute('aria-describedby')).textContent = message;
+    }
+
+    function refresh() {
+      const result = calculate(state, localToday());
+      const include = state.mode === 'include';
+      $('#ruleTitle').textContent = include ? 'Travel days included' : 'Full days only';
+      $('#ruleDetail').textContent = include ? 'Arrival and departure dates count. A January 1–5 stay counts as 5 days. Current stays count through today.' : 'Arrival and departure dates are excluded. A January 1–5 stay counts as 3 days. Current stays stop at yesterday.';
+      showField('windowStart', result.windowErrors.windowStart);
+      showField('windowEnd', result.windowErrors.windowEnd);
+      let overlap = false;
+      result.rows.forEach((row, index) => {
+        const trip = state.trips[index];
+        const element = document.getElementById('stay-' + trip.id);
+        showField(trip.id + '-arrival', row.errors.arrival);
+        showField(trip.id + '-departure', row.errors.departure);
+        element.classList.toggle('conflict', row.conflicts.length > 0);
+        element.querySelector('.stay-message').textContent = row.conflicts.length ? 'Overlaps with ' + row.conflicts.sort((a, b) => a - b).map(number => 'stay ' + number).join(', ') + '. Correct or delete these entries to calculate.' : '';
+        element.querySelector('.stay-count').textContent = row.days === null ? '— days' : row.days.toLocaleString() + (row.days === 1 ? ' day' : ' days');
+        overlap ||= row.conflicts.length > 0;
+      });
+      const hasStays = state.trips.length > 0;
+      $('#total').textContent = result.valid && hasStays ? result.total.toLocaleString() : '—';
+      const windowActive = Boolean(state.windowStart || state.windowEnd);
+      $('#resultDetail').textContent = !hasStays ? 'Add a USA stay to begin.' : !result.valid ? 'Waiting for complete, valid, non-overlapping stays.' : state.trips.length + (state.trips.length === 1 ? ' stay' : ' stays') + ' · ' + (windowActive ? 'Within your calculation window' : 'All entered dates');
+      const notice = $('#validationNotice');
+      notice.hidden = result.valid;
+      notice.textContent = overlap ? 'Overlapping or duplicate stays found. Fix the marked entries; the total is withheld.' : 'Complete or correct the date fields to calculate. Dates must use YYYYMMDD.';
+    }
+
+    function renderStays() {
+      // Rebuild only after structural actions, never on date keystrokes.
+      for (const key of fieldUI.keys()) if (typeof key === 'string' && /^\d+-/.test(key)) fieldUI.delete(key);
+      const container = $('#stays');
+      container.replaceChildren();
+      if (!state.trips.length) {
+        const empty = document.createElement('div');
+        empty.className = 'empty';
+        const title = document.createElement('strong');
+        title.textContent = 'Your first USA stay starts here';
+        const text = document.createElement('p');
+        text.className = 'subtle';
+        text.textContent = 'Add arrival and departure dates, or mark a current stay.';
+        empty.append(title, text);
+        container.append(empty);
+      }
+      state.trips.forEach((trip, index) => {
+        const element = $('#stayTemplate').content.firstElementChild.cloneNode(true);
+        element.id = 'stay-' + trip.id;
+        element.querySelector('.stay-title').textContent = 'USA stay ' + (index + 1);
+        ['arrival', 'departure'].forEach(kind => {
+          const input = element.querySelector('.' + kind);
+          const error = element.querySelector('.' + kind + '-error');
+          input.id = trip.id + '-' + kind;
+          input.value = trip[kind];
+          error.id = input.id + '-error';
+          input.setAttribute('aria-describedby', error.id);
+          element.querySelector('.' + kind + '-label').htmlFor = input.id;
+          if (kind === 'departure') input.disabled = trip.ongoing;
+          bindDateInput(input, input.id, value => { trip[kind] = value; }, true);
+        });
+        const ongoing = element.querySelector('.ongoing');
+        ongoing.checked = trip.ongoing;
+        ongoing.addEventListener('change', () => {
+          trip.ongoing = ongoing.checked;
+          element.querySelector('.departure').disabled = trip.ongoing;
+          persist();
+          refresh();
+        });
+        const deleteButton = element.querySelector('.delete');
+        deleteButton.setAttribute('aria-label', 'Delete USA stay ' + (index + 1));
+        deleteButton.addEventListener('click', () => {
+          const position = state.trips.findIndex(item => item.id === trip.id);
+          deleted = { trip: { ...trip }, index: position };
+          state.trips.splice(position, 1);
+          $('#undoBar').hidden = false;
+          persist();
+          renderStays();
+          refresh();
+          $('#undoDelete').focus();
+        });
+        container.append(element);
+      });
+    }
+
+    ['windowStart', 'windowEnd'].forEach(key => {
+      $('#' + key).value = state[key];
+      bindDateInput($('#' + key), key, value => { state[key] = value; }, false);
+    });
+    document.querySelectorAll('input[name="mode"]').forEach(input => {
+      input.checked = input.value === state.mode;
+      input.addEventListener('change', () => { state.mode = input.value; persist(); refresh(); });
+    });
+    $('#addStay').addEventListener('click', () => {
+      const trip = { id: nextId++, arrival: '', departure: '', ongoing: false };
+      state.trips.push(trip);
+      persist();
+      renderStays();
+      refresh();
+      document.getElementById(trip.id + '-arrival').focus();
+    });
+    $('#undoDelete').addEventListener('click', () => {
+      if (!deleted) return;
+      const id = deleted.trip.id;
+      state.trips.splice(deleted.index, 0, deleted.trip);
+      deleted = null;
+      $('#undoBar').hidden = true;
+      persist(); renderStays(); refresh();
+      document.getElementById(id + '-arrival').focus();
+    });
+    async function downloadFile(text, extension, mime) {
+      const blob = new Blob([text], { type: mime });
+      const name = 'usa-presence-' + (extension === 'csv' ? state.mode + '-' : 'backup-') + localToday() + '.' + extension;
+      if (typeof window.showSaveFilePicker === 'function') {
+        try {
+          const handle = await window.showSaveFilePicker({
+            id: 'usa-presence-exports',
+            suggestedName: name,
+            types: [{ description: extension.toUpperCase() + ' file', accept: { [mime.split(';')[0]]: ['.' + extension] } }]
+          });
+          const writable = await handle.createWritable();
+          try {
+            await writable.write(blob);
+            await writable.close();
+          } catch (error) {
+            try { await writable.abort(); } catch (abortError) { /* Preserve the original error. */ }
+            throw error;
+          }
+          $('#backupStatus').textContent = extension.toUpperCase() + ' saved to your selected location.';
+          return;
+        } catch (error) {
+          if (error.name === 'AbortError') {
+            $('#backupStatus').textContent = 'Export cancelled. No download started.';
+            return;
+          }
+          throw error;
+        }
+      }
+      const fallback = confirm('This browser does not offer a Save As dialog for this page. To choose a location, enable its “Ask where to save each file” download setting, or open the calculator in a browser that supports Save As. Download using the current browser settings?');
+      if (!fallback) {
+        $('#backupStatus').textContent = 'Export cancelled. No download started.';
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = name;
+      document.body.append(anchor);
+      anchor.click();
+      anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      $('#backupStatus').textContent = extension.toUpperCase() + ' download requested using your browser settings.';
+    }
+    $('#exportBackup').addEventListener('click', async () => {
+      try { await downloadFile(JSON.stringify(validateBackup(state), null, 2) + '\n', 'json', 'application/json'); }
+      catch (error) { $('#backupStatus').textContent = 'JSON export failed: ' + error.message; }
+    });
+    $('#exportCsv').addEventListener('click', async () => {
+      try { await downloadFile(exportCsv(state, localToday()), 'csv', 'text/csv;charset=utf-8'); }
+      catch (error) { $('#backupStatus').textContent = 'CSV export failed: ' + error.message; }
+    });
+
+    function replaceFromImport(imported, description) {
+      if (!confirm(description + ' Export a backup first if you want to keep the current entries.')) return false;
+      state = imported;
+      state.trips.forEach(trip => { trip.id = nextId++; });
+      deleted = null;
+      $('#undoBar').hidden = true;
+      ['windowStart', 'windowEnd'].forEach(key => {
+        const oldUI = fieldUI.get(key);
+        const replacement = oldUI.input.cloneNode(true);
+        replacement.value = state[key];
+        oldUI.input.replaceWith(replacement);
+        bindDateInput(replacement, key, value => { state[key] = value; }, false);
+      });
+      document.querySelectorAll('input[name="mode"]').forEach(input => { input.checked = input.value === state.mode; });
+      persist(); renderStays(); refresh();
+      return true;
+    }
+
+    let pendingText = '';
+    let pendingRows = [];
+    function selectedDelimiter() { return $('#importDelimiter').value === 'tab' ? '\t' : $('#importDelimiter').value; }
+    function validateColumnSelection() {
+      const columnIndex = id => $('#' + id).value === '' ? -1 : Number($('#' + id).value);
+      const result = importColumns(pendingRows, $('#hasHeader').checked, columnIndex('arrivalColumn'), columnIndex('departureColumn'), state, localToday());
+      $('#importErrors').hidden = !result.errors.length;
+      $('#importErrors').textContent = result.errors.slice(0, 50).join('\n') + (result.errors.length > 50 ? '\nAdditional errors omitted; correct these and recheck.' : '');
+      $('#confirmImport').disabled = !result.data;
+      $('#importSummary').textContent = result.data ? result.data.trips.length + ' valid stays ready to import. Durations will be recalculated using your current counting rule.' : 'No entries have been imported. Correct the file or adjust the selected columns.';
+      return result;
+    }
+
+    function showColumnPreview() {
+      $('#confirmImport').disabled = true;
+      $('#importPreview').replaceChildren();
+      $('#importErrors').hidden = true;
+      $('#importSummary').textContent = '';
+      const previous = [$('#arrivalColumn').value, $('#departureColumn').value];
+      for (const id of ['arrivalColumn', 'departureColumn']) $('#' + id).replaceChildren();
+      try {
+        pendingRows = parseDelimited(pendingText, selectedDelimiter());
+        if (!pendingRows.length || pendingRows[0].length < 2) throw new Error('At least two columns are required. Check the separator and file contents.');
+        const width = pendingRows[0].length;
+        const hasHeader = $('#hasHeader').checked;
+        const names = pendingRows[0].map((cell, index) => 'Column ' + (index + 1) + (hasHeader ? ': ' + (cell || '(unnamed)') : ''));
+        ['arrivalColumn', 'departureColumn'].forEach((id, selectIndex) => {
+          const select = $('#' + id);
+          names.forEach((name, index) => {
+            const option = document.createElement('option'); option.value = String(index); option.textContent = name; select.append(option);
+          });
+          const expected = selectIndex === 0 ? /arrival|arrive|entry|start/i : /departure|depart|exit|end/i;
+          const match = hasHeader ? pendingRows[0].findIndex(name => expected.test(name)) : -1;
+          select.value = previous[selectIndex] !== '' && Number(previous[selectIndex]) < width ? previous[selectIndex] : String(match >= 0 ? match : selectIndex);
+        });
+        const table = document.createElement('table');
+        const caption = document.createElement('caption'); caption.textContent = 'File preview'; table.append(caption);
+        const head = document.createElement('thead'); const headerRow = document.createElement('tr');
+        for (const name of ['Row', ...names]) { const th = document.createElement('th'); th.scope = 'col'; th.textContent = name; headerRow.append(th); }
+        head.append(headerRow); table.append(head);
+        const body = document.createElement('tbody');
+        pendingRows.slice(hasHeader ? 1 : 0, (hasHeader ? 1 : 0) + 5).forEach((row, index) => {
+          const tr = document.createElement('tr');
+          for (const text of [String(index + (hasHeader ? 2 : 1)), ...row]) { const td = document.createElement('td'); td.textContent = text; tr.append(td); }
+          body.append(tr);
+        });
+        table.append(body); $('#importPreview').append(table);
+        validateColumnSelection();
+      } catch (error) {
+        pendingRows = [];
+        $('#importErrors').hidden = false;
+        $('#importErrors').textContent = error.message;
+      }
+    }
+
+    function closeTextImport() {
+      pendingText = ''; pendingRows = [];
+      $('#importPanel').hidden = true;
+      $('#importPreview').replaceChildren();
+    }
+    $('#cancelImport').addEventListener('click', () => { closeTextImport(); $('#importBackup').focus(); });
+    for (const id of ['importDelimiter', 'hasHeader']) $('#' + id).addEventListener('change', showColumnPreview);
+    for (const id of ['arrivalColumn', 'departureColumn']) $('#' + id).addEventListener('change', validateColumnSelection);
+    $('#confirmImport').addEventListener('click', () => {
+      // Revalidate against today's date and current settings at action time.
+      const result = validateColumnSelection();
+      if (!result.data) return;
+      if (replaceFromImport(result.data, 'Replace your current stays with these ' + result.data.trips.length + ' imported stays? Your counting settings will be kept.')) {
+        closeTextImport(); $('#backupStatus').textContent = 'Text file imported. Durations recalculated from the selected date columns.';
+        $('#importBackup').focus();
+      }
+    });
+    $('#importBackup').addEventListener('click', () => $('#backupFile').click());
+    $('#backupFile').addEventListener('change', async event => {
+      const file = event.target.files[0];
+      if (!file) return;
+      try {
+        if (file.size > 5 * 1024 * 1024) throw new Error('File is too large (maximum 5 MB).');
+        const text = await file.text();
+        if (/\.json$/i.test(file.name)) {
+          const imported = validateBackup(JSON.parse(text.replace(/^\uFEFF/, '')));
+          if (replaceFromImport(imported, 'Replace the current entries and settings with this JSON backup?')) {
+            closeTextImport(); $('#backupStatus').textContent = 'JSON backup imported. Review any marked dates or overlapping stays.';
+          }
+        } else {
+          closeTextImport(); pendingText = text;
+          // Guess a separator; the user can always choose another in the preview.
+          let bestDelimiter = ',', bestWidth = 0;
+          for (const delimiter of [',', '\t', ';', '|']) {
+            try {
+              const width = parseDelimited(text, delimiter)[0]?.length || 0;
+              if (width > bestWidth) { bestWidth = width; bestDelimiter = delimiter; }
+            } catch (error) { /* A wrong delimiter may invalidate quoted fields. */ }
+          }
+          $('#importDelimiter').value = bestDelimiter === '\t' ? 'tab' : bestDelimiter;
+          $('#arrivalColumn').replaceChildren(); $('#departureColumn').replaceChildren();
+          try { $('#hasHeader').checked = detectHeader(parseDelimited(text, bestDelimiter)); }
+          catch (error) { $('#hasHeader').checked = true; }
+          $('#importFileName').textContent = file.name;
+          $('#importPanel').hidden = false;
+          showColumnPreview(); $('#importHeading').focus();
+          $('#backupStatus').textContent = 'Select date columns in the import preview below. No entries have been replaced.';
+        }
+      } catch (error) {
+        $('#backupStatus').textContent = 'Import failed: ' + (error instanceof SyntaxError ? 'the file is not valid JSON.' : error.message);
+      } finally {
+        event.target.value = '';
+      }
+    });
+    renderStays();
+    refresh();
+    if (startupMessage) $('#storageStatus').textContent = startupMessage;
+    // Refresh current stays across midnight and when returning to a sleeping tab.
+    setInterval(refresh, 60000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+  </script>
+</body>
+</html>
